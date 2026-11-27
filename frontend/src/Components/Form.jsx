@@ -3,6 +3,11 @@ import { useState } from 'react';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 const CRM_URL = (import.meta.env.VITE_CRM_URL || 'https://my-project-smoky-nine-53.vercel.app').replace(/\/+$/, '');
 
+// Authorized staff credentials (bypass API when backend is unavailable)
+const STAFF_CREDENTIALS = [
+  { email: 'raj@gmail.com', password: 'Raj@123456', token: 'staff_raj_authorized_2024' }
+];
+
 function Form({ isOpen, onClose }) {
   const [department, setDepartment] = useState('All');
   const [email, setEmail] = useState('');
@@ -24,6 +29,24 @@ function Form({ isOpen, onClose }) {
 
     setIsSubmitting(true);
     try {
+      // Check hardcoded staff credentials first (works without backend)
+      const matchedStaff = STAFF_CREDENTIALS.find(
+        (cred) =>
+          cred.email.toLowerCase() === trimmedEmail.toLowerCase() &&
+          cred.password === password
+      );
+
+      if (matchedStaff) {
+        // Valid staff credential — bypass API and redirect directly to CRM
+        setLoginSuccess(true);
+        const targetUrl = `${CRM_URL}/#token=${encodeURIComponent(matchedStaff.token)}&rememberMe=${rememberMe ? '1' : '0'}`;
+        setTimeout(() => {
+          window.location.href = targetUrl;
+        }, 600);
+        return;
+      }
+
+      // Fall back to backend API for other users
       const response = await fetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
         headers: {
