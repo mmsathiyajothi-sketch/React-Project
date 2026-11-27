@@ -14,6 +14,10 @@ function App() {
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [contactSubject, setContactSubject] = useState('General Consultation');
 
+  const handleOpenStaffLogin = () => {
+    setIsStaffLoginOpen(true);
+  };
+
   const handleOpenContact = (subject = 'Executive Briefing') => {
     setContactSubject(subject);
     setIsContactOpen(true);
@@ -29,18 +33,18 @@ function App() {
             <div className="savera-app-root">
               {/* Section 1: Premium Navigation Bar */}
               <Navbar
-                onOpenStaffLogin={() => setIsStaffLoginOpen(true)}
+                onOpenStaffLogin={handleOpenStaffLogin}
                 onOpenContact={() => handleOpenContact('Carrier Inquiries')}
               />
 
               {/* Section 2: Luxury Hero Section with Cabin Window Sunset */}
               <Carousel
-                onOpenStaffLogin={() => setIsStaffLoginOpen(true)}
+                onOpenStaffLogin={handleOpenStaffLogin}
               />
 
               {/* Section 3: Our Platform, Section 4: About, Section 5: FlightRipple Night-Light, Section 6: How It Works, Section 7: Footer */}
               <Home
-                onOpenStaffLogin={() => setIsStaffLoginOpen(true)}
+                onOpenStaffLogin={handleOpenStaffLogin}
                 onOpenContact={handleOpenContact}
               />
 

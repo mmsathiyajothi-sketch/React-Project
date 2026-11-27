@@ -1,24 +1,70 @@
 import { useState } from 'react';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+const CRM_URL = (import.meta.env.VITE_CRM_URL || 'https://my-project-smoky-nine-53.vercel.app').replace(/\/+$/, '');
+
 function Form({ isOpen, onClose }) {
-  const [department, setDepartment] = useState('occ');
+  const [department, setDepartment] = useState('All');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [loginSuccess, setLoginSuccess] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setErrorMessage('Please enter your registered email ID and password.');
+      return;
+    }
+
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({
+          department,
+          email: trimmedEmail,
+          identifier: trimmedEmail,
+          password,
+          passcode: password,
+          rememberMe
+        })
+      });
+
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok || !data?.token) {
+        throw new Error(data?.message || 'Invalid email ID or password.');
+      }
+
       setLoginSuccess(true);
+      const targetUrl = `${CRM_URL}/#token=${encodeURIComponent(data.token)}&rememberMe=${rememberMe ? '1' : '0'}`;
       setTimeout(() => {
-        setLoginSuccess(false);
-        if (onClose) onClose();
-      }, 1800);
-    }, 1000);
+        window.location.href = targetUrl;
+      }, 600);
+    } catch (err) {
+      if (err?.name === 'TypeError' && err?.message?.includes('fetch')) {
+        setErrorMessage(`Cannot reach authentication server at ${API_BASE_URL}. Please try again.`);
+      } else {
+        setErrorMessage(err?.message || 'Authentication failed. Please check your credentials.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (onClose && !isOpen) return null;
@@ -53,7 +99,7 @@ function Form({ isOpen, onClose }) {
         <div className="luxury-badge mb-2">SECURE OCC GATEWAY</div>
         <h3 className="modal-title">Staff Portal Authorization</h3>
         <p className="modal-subtitle">
-          Enter your authorized airline operational credentials to access your dispatch node.
+          Enter your registered airline email ID and password to access the SAVÉRA CRM.
         </p>
       </div>
 
@@ -64,37 +110,62 @@ function Form({ isOpen, onClose }) {
           </svg>
           <h4 style={{ color: '#FFFFFF', fontFamily: 'var(--font-serif)', fontSize: '1.25rem', marginBottom: '6px' }}>Authorization Verified</h4>
           <p style={{ color: '#CBD5E1', fontSize: '0.86rem', margin: 0 }}>
-            Connecting to SAVÉRA OCC Dispatch Network...
+            Redirecting to SAVÉRA OCC CRM Dashboard...
           </p>
         </div>
       ) : (
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-3 p-3 rounded-3"
+              style={{
+                background: 'rgba(232, 116, 116, 0.16)',
+                border: '1px solid rgba(232, 116, 116, 0.45)',
+                color: '#FCA5A5',
+                fontSize: '0.82rem',
+                lineHeight: 1.4
+              }}
+            >
+              {errorMessage}
+            </div>
+          )}
+
           {/* Department Selector */}
           <div className="savera-form-group">
-            <label className="savera-form-label">Operational Department</label>
+            <label htmlFor="staffDepartment" className="savera-form-label">Operational Department</label>
             <select
+              id="staffDepartment"
               className="savera-form-select"
               value={department}
-              onChange={(e) => setDepartment(e.target.value)}
+              onChange={(e) => {
+                setDepartment(e.target.value);
+                if (errorMessage) setErrorMessage('');
+              }}
             >
-              <option value="occ">Operations Control Center (OCC)</option>
-              <option value="dispatch">Flight Dispatch & Navigation</option>
-              <option value="crew">Crew Scheduling & Rostering</option>
-              <option value="maintenance">Fleet Maintenance & Engineering</option>
-              <option value="flightripple">FlightRipple™ Analytics Node</option>
+              <option value="All">All Departments (Auto-Verify)</option>
+              <option value="Aviation">Aviation</option>
+              <option value="OCC">Operations Control Center (OCC)</option>
+              <option value="Flight Operations">Flight Operations</option>
+              <option value="Engineering">Engineering & Maintenance</option>
+              <option value="Cabin Services">Cabin Services</option>
             </select>
           </div>
 
-          {/* Email or Staff ID */}
+          {/* Registered Email ID */}
           <div className="savera-form-group">
-            <label htmlFor="staffEmail" className="savera-form-label">Staff ID or Airline Email</label>
+            <label htmlFor="staffEmail" className="savera-form-label">Registered Email ID</label>
             <input
               type="email"
               id="staffEmail"
               className="savera-form-input"
-              placeholder="e.g. capt.reynolds@savera-aviation.com"
+              placeholder="name@savera.aero"
+              autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errorMessage) setErrorMessage('');
+              }}
               required
             />
           </div>
@@ -102,16 +173,19 @@ function Form({ isOpen, onClose }) {
           {/* Password */}
           <div className="savera-form-group">
             <div className="d-flex justify-content-between align-items-center mb-1">
-              <label htmlFor="staffPassword" className="savera-form-label mb-0">Security Passcode</label>
-              <a href="#reset" style={{ fontSize: '0.75rem', color: 'var(--champagne-gold)' }}>Reset Passcode?</a>
+              <label htmlFor="staffPassword" className="savera-form-label mb-0">Password</label>
             </div>
             <input
               type="password"
               id="staffPassword"
               className="savera-form-input"
-              placeholder="••••••••••••"
+              placeholder="Enter your password"
+              autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errorMessage) setErrorMessage('');
+              }}
               required
             />
           </div>
@@ -136,7 +210,7 @@ function Form({ isOpen, onClose }) {
             className="btn-modal-submit"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Authenticating Terminal...' : 'Authorize & Enter OCC'}
+            {isSubmitting ? 'Verifying Credentials...' : 'Authorize & Enter CRM'}
           </button>
 
           <div className="text-center mt-3" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
